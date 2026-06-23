@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     LTR_ML_MODEL_PATH: str = ""
     LTR_TRAINING_DATA_PATH: str = "training_data.jsonl"
 
+    # ── Response cache settings ──────────────────────────────────────────
+    CACHE_MAX_ENTRIES: int = 256
+    CACHE_TTL_SECONDS: float = 300.0
+
     model_config = {"env_file": ".env", "extra": "ignore"}
 
     def warn_insecure(self) -> None:

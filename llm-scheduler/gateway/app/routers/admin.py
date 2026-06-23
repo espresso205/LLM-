@@ -61,3 +61,18 @@ async def delete_user(user_id: str, admin: dict = Depends(require_admin)):
     await db.execute("DELETE FROM users WHERE id=?", (user_id,))
     await db.commit()
     return {"deleted": user_id}
+
+
+# ── Response Cache ────────────────────────────────────────────────────────
+
+
+@router.get("/cache/stats")
+async def cache_stats(admin: dict = Depends(require_admin)):
+    """Return response cache counters and current size."""
+    from ..cache import get_cache
+    cache = await get_cache()
+    stats = cache.stats()
+    # Mirror into Prometheus gauge for dashboards.
+    from shared.metrics import CACHE_SIZE
+    CACHE_SIZE.set(stats["size"])
+    return stats

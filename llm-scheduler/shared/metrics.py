@@ -85,6 +85,23 @@ LTR_QUEUE_REJECTIONS = Counter(
 )
 
 
+# ---- Response cache ----
+CACHE_HITS = Counter(
+    "llm_cache_hits_total",
+    "Response cache hits (request served from cache)",
+)
+
+CACHE_MISSES = Counter(
+    "llm_cache_misses_total",
+    "Response cache misses (request dispatched to inference)",
+)
+
+CACHE_SIZE = Gauge(
+    "llm_cache_size",
+    "Current number of entries in the response cache",
+)
+
+
 def metrics_response() -> Response:
     """Generate a Starlette Response with Prometheus exposition text."""
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)

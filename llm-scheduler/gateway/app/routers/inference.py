@@ -61,20 +61,41 @@ async def _handle_non_stream(request: Request, body: dict, user: dict) -> JSONRe
     try:
         from shared.utils import timer
         with timer() as t:
-            if settings.USE_LTR_QUEUE:
-                from ..queue import request_queue, QueueFullError
-                try:
-                    response_data, node_id, actual_model = await request_queue.enqueue(request_id, body, user)
-                except QueueFullError as qf:
-                    # Queue at capacity — tell the client to back off. This is
-                    # NOT an upstream failure, so 503 (not 502) with Retry-After.
-                    raise HTTPException(
-                        status_code=503,
-                        detail=f"Service saturated: {qf}",
-                        headers={"Retry-After": "5"},
-                    )
+            # ── Response cache check (Phase 2) ─────────────────────────────
+            # Short-circuit on cache hit before touching the LTR queue or the
+            # inference node. Only deterministic non-streaming requests are
+            # cacheable (see gateway/app/cache.py).
+            from ..cache import get_cache
+            cache = await get_cache()
+            cached = await cache.get(body)
+            if cached is not None:
+                response_data, node_id, actual_model = cached
+                node_id = f"{node_id}(cache)"
+                if not actual_model:
+                    actual_model = response_data.get("model", "")
+                from shared.metrics import CACHE_HITS
+                CACHE_HITS.inc()
             else:
-                response_data, node_id, actual_model = await forward_with_retry(request_id, body)
+                from shared.metrics import CACHE_MISSES
+                CACHE_MISSES.inc()
+                if settings.USE_LTR_QUEUE:
+                    from ..queue import request_queue, QueueFullError
+                    try:
+                        response_data, node_id, actual_model = await request_queue.enqueue(request_id, body, user)
+                    except QueueFullError as qf:
+                        # Queue at capacity — tell the client to back off.
+                        # This is NOT an upstream failure, so 503 (not 502).
+                        raise HTTPException(
+                            status_code=503,
+                            detail=f"Service saturated: {qf}",
+                            headers={"Retry-After": "5"},
+                        )
+                else:
+                    response_data, node_id, actual_model = await forward_with_retry(request_id, body)
+
+                # Cache the freshly-fetched response (no-op for non-cacheable).
+                await cache.put(body, response_data, node_id, actual_model)
+
         latency_ms = t["ms"]
         status = "success"
         total_tokens = response_data.get("usage", {}).get("total_tokens", 0)
