@@ -13,6 +13,36 @@ from .database import init_db, close_db
 from .routers import auth, inference, history, admin
 
 _bg_tasks: list[asyncio.Task] = []
+_ltr_tasks_running: bool = False
+
+
+async def start_ltr_tasks(
+    predictor_type: str | None = None,
+) -> None:
+    """Start the LTR dispatch loop and collector flush loop if not already running."""
+    global _ltr_tasks_running, _bg_tasks
+    if _ltr_tasks_running:
+        return
+    from .queue import request_queue
+    from .collector import data_collector
+
+    if predictor_type is not None:
+        request_queue.set_predictor(predictor_type)
+
+    _bg_tasks.append(asyncio.create_task(request_queue.dispatch_loop()))
+    _bg_tasks.append(asyncio.create_task(data_collector.flush_loop()))
+    _ltr_tasks_running = True
+
+
+async def stop_ltr_tasks() -> None:
+    """Cancel all LTR background tasks and clear the queue."""
+    global _ltr_tasks_running, _bg_tasks
+    for t in _bg_tasks:
+        t.cancel()
+    if _bg_tasks:
+        await asyncio.gather(*_bg_tasks, return_exceptions=True)
+    _bg_tasks.clear()
+    _ltr_tasks_running = False
 
 
 @asynccontextmanager
@@ -20,11 +50,7 @@ async def lifespan(app: FastAPI):
     await init_db()
 
     if settings.USE_LTR_QUEUE:
-        from .queue import request_queue
-        from .collector import data_collector
-
-        _bg_tasks.append(asyncio.create_task(request_queue.dispatch_loop()))
-        _bg_tasks.append(asyncio.create_task(data_collector.flush_loop()))
+        await start_ltr_tasks()
 
     yield
 
@@ -32,6 +58,11 @@ async def lifespan(app: FastAPI):
         t.cancel()
     if _bg_tasks:
         await asyncio.gather(*_bg_tasks, return_exceptions=True)
+
+    # Close the shared httpx connection pool (Phase 4).
+    from .retry import close_client
+    await close_client()
+
     await close_db()
 
 
