@@ -1,0 +1,812 @@
+{
+  "sjf_rounds": [
+    {
+      "policy": "R1 SJF",
+      "total": 20,
+      "success": 5,
+      "mean": 57.529,
+      "p50": 57.886,
+      "p95": 58.524,
+      "short_mean": 57.529,
+      "medium_mean": 0.0,
+      "long_mean": 0.0,
+      "total_tokens": 370,
+      "wall_time": 58.54
+    },
+    {
+      "policy": "R3 SJF",
+      "total": 20,
+      "success": 9,
+      "mean": 93.834,
+      "p50": 102.636,
+      "p95": 112.248,
+      "short_mean": 81.949,
+      "medium_mean": 79.944,
+      "long_mean": 100.445,
+      "total_tokens": 5268,
+      "wall_time": 112.25
+    }
+  ],
+  "fifo_rounds": [
+    {
+      "policy": "R2 FIFO",
+      "total": 20,
+      "success": 18,
+      "mean": 121.578,
+      "p50": 119.297,
+      "p95": 137.492,
+      "short_mean": 114.719,
+      "medium_mean": 120.248,
+      "long_mean": 134.528,
+      "total_tokens": 5441,
+      "wall_time": 137.49
+    },
+    {
+      "policy": "R4 FIFO",
+      "total": 20,
+      "success": 20,
+      "mean": 153.717,
+      "p50": 155.061,
+      "p95": 175.406,
+      "short_mean": 149.432,
+      "medium_mean": 154.685,
+      "long_mean": 156.711,
+      "total_tokens": 7020,
+      "wall_time": 175.41
+    }
+  ],
+  "sjf_avg": {
+    "policy": "SJF",
+    "mean": 75.681,
+    "p50": 80.261,
+    "p95": 85.386,
+    "short_mean": 69.739,
+    "medium_mean": 39.972,
+    "long_mean": 50.222,
+    "success": 5,
+    "total": 20,
+    "total_tokens": 370
+  },
+  "fifo_avg": {
+    "policy": "FIFO",
+    "mean": 137.648,
+    "p50": 137.179,
+    "p95": 156.449,
+    "short_mean": 132.075,
+    "medium_mean": 137.466,
+    "long_mean": 145.62,
+    "success": 18,
+    "total": 20,
+    "total_tokens": 5441
+  },
+  "all_results": {
+    "round1_sjf": [
+      {
+        "idx": 2,
+        "status": "HTTP 502",
+        "latency": 29.717085123062134,
+        "tokens": 0,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "Explain the complete lifecycle"
+      },
+      {
+        "idx": 0,
+        "status": "HTTP 502",
+        "latency": 29.71808099746704,
+        "tokens": 0,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "Write a comprehensive essay on"
+      },
+      {
+        "idx": 6,
+        "status": "HTTP 502",
+        "latency": 32.12900710105896,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Explain how neural networks wo"
+      },
+      {
+        "idx": 14,
+        "status": "HTTP 502",
+        "latency": 32.122867584228516,
+        "tokens": 0,
+        "category": "short",
+        "max_tokens": 50,
+        "prompt": "Hi"
+      },
+      {
+        "idx": 7,
+        "status": "HTTP 502",
+        "latency": 32.128007650375366,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Compare REST and GraphQL APIs"
+      },
+      {
+        "idx": 11,
+        "status": "HTTP 502",
+        "latency": 32.12718939781189,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "Summarize the key ideas behind"
+      },
+      {
+        "idx": 12,
+        "status": "HTTP 502",
+        "latency": 32.12618923187256,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Explain the difference between"
+      },
+      {
+        "idx": 4,
+        "status": "HTTP 502",
+        "latency": 32.13133001327515,
+        "tokens": 0,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "写一篇详细的论文，讨论大语言模型在自然语言处理中的最新进展，"
+      },
+      {
+        "idx": 10,
+        "status": "HTTP 502",
+        "latency": 32.12919020652771,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "简述机器学习和深度学习的区别"
+      },
+      {
+        "idx": 8,
+        "status": "HTTP 502",
+        "latency": 32.13083362579346,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "描述HTTP和HTTPS的主要区别"
+      },
+      {
+        "idx": 3,
+        "status": "HTTP 502",
+        "latency": 32.13383460044861,
+        "tokens": 0,
+        "category": "long",
+        "max_tokens": 700,
+        "prompt": "详细解释Kubernetes的架构设计，包括Pod、Serv"
+      },
+      {
+        "idx": 1,
+        "status": "HTTP 502",
+        "latency": 32.13533616065979,
+        "tokens": 0,
+        "category": "long",
+        "max_tokens": 700,
+        "prompt": "Provide a detailed comparison "
+      },
+      {
+        "idx": 13,
+        "status": "HTTP 502",
+        "latency": 32.127196311950684,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "What is the theory of relativi"
+      },
+      {
+        "idx": 5,
+        "status": "HTTP 502",
+        "latency": 32.133336544036865,
+        "tokens": 0,
+        "category": "long",
+        "max_tokens": 600,
+        "prompt": "Analyze the evolution of cloud"
+      },
+      {
+        "idx": 9,
+        "status": "HTTP 502",
+        "latency": 32.131202697753906,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 300,
+        "prompt": "What are the pros and cons of "
+      },
+      {
+        "idx": 15,
+        "status": "ok",
+        "latency": 55.7781925201416,
+        "tokens": 65,
+        "category": "short",
+        "max_tokens": 50,
+        "prompt": "What is 2+2?"
+      },
+      {
+        "idx": 19,
+        "status": "ok",
+        "latency": 56.93226647377014,
+        "tokens": 47,
+        "category": "short",
+        "max_tokens": 30,
+        "prompt": "Yes or no: is the earth round?"
+      },
+      {
+        "idx": 17,
+        "status": "ok",
+        "latency": 57.88609194755554,
+        "tokens": 72,
+        "category": "short",
+        "max_tokens": 60,
+        "prompt": "List three primary colors"
+      },
+      {
+        "idx": 16,
+        "status": "ok",
+        "latency": 58.52294707298279,
+        "tokens": 92,
+        "category": "short",
+        "max_tokens": 80,
+        "prompt": "一句话解释什么是人工智能"
+      },
+      {
+        "idx": 18,
+        "status": "ok",
+        "latency": 58.52445435523987,
+        "tokens": 94,
+        "category": "short",
+        "max_tokens": 80,
+        "prompt": "简述递归的定义"
+      }
+    ],
+    "round2_fifo": [
+      {
+        "idx": 3,
+        "status": "HTTP 502",
+        "latency": 10.268473863601685,
+        "tokens": 0,
+        "category": "long",
+        "max_tokens": 700,
+        "prompt": "详细解释Kubernetes的架构设计，包括Pod、Serv"
+      },
+      {
+        "idx": 2,
+        "status": "HTTP 502",
+        "latency": 35.53459072113037,
+        "tokens": 0,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "Explain the complete lifecycle"
+      },
+      {
+        "idx": 15,
+        "status": "ok",
+        "latency": 114.62209844589233,
+        "tokens": 65,
+        "category": "short",
+        "max_tokens": 50,
+        "prompt": "What is 2+2?"
+      },
+      {
+        "idx": 17,
+        "status": "ok",
+        "latency": 114.6226134300232,
+        "tokens": 72,
+        "category": "short",
+        "max_tokens": 60,
+        "prompt": "List three primary colors"
+      },
+      {
+        "idx": 19,
+        "status": "ok",
+        "latency": 114.62160563468933,
+        "tokens": 47,
+        "category": "short",
+        "max_tokens": 30,
+        "prompt": "Yes or no: is the earth round?"
+      },
+      {
+        "idx": 14,
+        "status": "ok",
+        "latency": 114.62712240219116,
+        "tokens": 59,
+        "category": "short",
+        "max_tokens": 50,
+        "prompt": "Hi"
+      },
+      {
+        "idx": 16,
+        "status": "ok",
+        "latency": 114.91043019294739,
+        "tokens": 92,
+        "category": "short",
+        "max_tokens": 80,
+        "prompt": "一句话解释什么是人工智能"
+      },
+      {
+        "idx": 18,
+        "status": "ok",
+        "latency": 114.90892553329468,
+        "tokens": 94,
+        "category": "short",
+        "max_tokens": 80,
+        "prompt": "简述递归的定义"
+      },
+      {
+        "idx": 10,
+        "status": "ok",
+        "latency": 119.29322814941406,
+        "tokens": 216,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "简述机器学习和深度学习的区别"
+      },
+      {
+        "idx": 11,
+        "status": "ok",
+        "latency": 119.29424262046814,
+        "tokens": 217,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "Summarize the key ideas behind"
+      },
+      {
+        "idx": 8,
+        "status": "ok",
+        "latency": 119.29724836349487,
+        "tokens": 214,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "描述HTTP和HTTPS的主要区别"
+      },
+      {
+        "idx": 13,
+        "status": "ok",
+        "latency": 119.29324078559875,
+        "tokens": 219,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "What is the theory of relativi"
+      },
+      {
+        "idx": 7,
+        "status": "ok",
+        "latency": 120.75060820579529,
+        "tokens": 263,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Compare REST and GraphQL APIs"
+      },
+      {
+        "idx": 12,
+        "status": "ok",
+        "latency": 120.74710416793823,
+        "tokens": 266,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Explain the difference between"
+      },
+      {
+        "idx": 6,
+        "status": "ok",
+        "latency": 120.7536313533783,
+        "tokens": 268,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Explain how neural networks wo"
+      },
+      {
+        "idx": 9,
+        "status": "ok",
+        "latency": 122.55180025100708,
+        "tokens": 318,
+        "category": "medium",
+        "max_tokens": 300,
+        "prompt": "What are the pros and cons of "
+      },
+      {
+        "idx": 5,
+        "status": "ok",
+        "latency": 130.37570238113403,
+        "tokens": 633,
+        "category": "long",
+        "max_tokens": 600,
+        "prompt": "Analyze the evolution of cloud"
+      },
+      {
+        "idx": 1,
+        "status": "ok",
+        "latency": 132.7571506500244,
+        "tokens": 729,
+        "category": "long",
+        "max_tokens": 700,
+        "prompt": "Provide a detailed comparison "
+      },
+      {
+        "idx": 4,
+        "status": "ok",
+        "latency": 137.4875156879425,
+        "tokens": 839,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "写一篇详细的论文，讨论大语言模型在自然语言处理中的最新进展，"
+      },
+      {
+        "idx": 0,
+        "status": "ok",
+        "latency": 137.4917447566986,
+        "tokens": 830,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "Write a comprehensive essay on"
+      }
+    ],
+    "round3_sjf": [
+      {
+        "idx": 18,
+        "status": "HTTP 502",
+        "latency": 33.276939153671265,
+        "tokens": 0,
+        "category": "short",
+        "max_tokens": 80,
+        "prompt": "简述递归的定义"
+      },
+      {
+        "idx": 16,
+        "status": "HTTP 502",
+        "latency": 33.27793908119202,
+        "tokens": 0,
+        "category": "short",
+        "max_tokens": 80,
+        "prompt": "一句话解释什么是人工智能"
+      },
+      {
+        "idx": 12,
+        "status": "HTTP 502",
+        "latency": 33.28194808959961,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Explain the difference between"
+      },
+      {
+        "idx": 7,
+        "status": "HTTP 502",
+        "latency": 33.28645586967468,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Compare REST and GraphQL APIs"
+      },
+      {
+        "idx": 19,
+        "status": "HTTP 502",
+        "latency": 33.278454542160034,
+        "tokens": 0,
+        "category": "short",
+        "max_tokens": 30,
+        "prompt": "Yes or no: is the earth round?"
+      },
+      {
+        "idx": 10,
+        "status": "HTTP 502",
+        "latency": 33.284457206726074,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "简述机器学习和深度学习的区别"
+      },
+      {
+        "idx": 13,
+        "status": "HTTP 502",
+        "latency": 33.28145432472229,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "What is the theory of relativi"
+      },
+      {
+        "idx": 8,
+        "status": "HTTP 502",
+        "latency": 33.286463260650635,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "描述HTTP和HTTPS的主要区别"
+      },
+      {
+        "idx": 11,
+        "status": "HTTP 502",
+        "latency": 33.2844603061676,
+        "tokens": 0,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "Summarize the key ideas behind"
+      },
+      {
+        "idx": 14,
+        "status": "HTTP 502",
+        "latency": 33.28345727920532,
+        "tokens": 0,
+        "category": "short",
+        "max_tokens": 50,
+        "prompt": "Hi"
+      },
+      {
+        "idx": 15,
+        "status": "HTTP 502",
+        "latency": 33.28245759010315,
+        "tokens": 0,
+        "category": "short",
+        "max_tokens": 50,
+        "prompt": "What is 2+2?"
+      },
+      {
+        "idx": 3,
+        "status": "ok",
+        "latency": 68.43238186836243,
+        "tokens": 739,
+        "category": "long",
+        "max_tokens": 700,
+        "prompt": "详细解释Kubernetes的架构设计，包括Pod、Serv"
+      },
+      {
+        "idx": 6,
+        "status": "ok",
+        "latency": 79.94523668289185,
+        "tokens": 268,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Explain how neural networks wo"
+      },
+      {
+        "idx": 9,
+        "status": "ok",
+        "latency": 79.94273161888123,
+        "tokens": 318,
+        "category": "medium",
+        "max_tokens": 300,
+        "prompt": "What are the pros and cons of "
+      },
+      {
+        "idx": 17,
+        "status": "ok",
+        "latency": 81.94875264167786,
+        "tokens": 72,
+        "category": "short",
+        "max_tokens": 60,
+        "prompt": "List three primary colors"
+      },
+      {
+        "idx": 5,
+        "status": "ok",
+        "latency": 102.63618564605713,
+        "tokens": 633,
+        "category": "long",
+        "max_tokens": 600,
+        "prompt": "Analyze the evolution of cloud"
+      },
+      {
+        "idx": 1,
+        "status": "ok",
+        "latency": 104.52235841751099,
+        "tokens": 729,
+        "category": "long",
+        "max_tokens": 700,
+        "prompt": "Provide a detailed comparison "
+      },
+      {
+        "idx": 2,
+        "status": "ok",
+        "latency": 107.41505813598633,
+        "tokens": 840,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "Explain the complete lifecycle"
+      },
+      {
+        "idx": 0,
+        "status": "ok",
+        "latency": 107.41857719421387,
+        "tokens": 830,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "Write a comprehensive essay on"
+      },
+      {
+        "idx": 4,
+        "status": "ok",
+        "latency": 112.2475197315216,
+        "tokens": 839,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "写一篇详细的论文，讨论大语言模型在自然语言处理中的最新进展，"
+      }
+    ],
+    "round4_fifo": [
+      {
+        "idx": 1,
+        "status": "ok",
+        "latency": 82.21708941459656,
+        "tokens": 729,
+        "category": "long",
+        "max_tokens": 700,
+        "prompt": "Provide a detailed comparison "
+      },
+      {
+        "idx": 19,
+        "status": "ok",
+        "latency": 148.5929298400879,
+        "tokens": 47,
+        "category": "short",
+        "max_tokens": 30,
+        "prompt": "Yes or no: is the earth round?"
+      },
+      {
+        "idx": 14,
+        "status": "ok",
+        "latency": 149.17573022842407,
+        "tokens": 59,
+        "category": "short",
+        "max_tokens": 50,
+        "prompt": "Hi"
+      },
+      {
+        "idx": 15,
+        "status": "ok",
+        "latency": 149.1737198829651,
+        "tokens": 65,
+        "category": "short",
+        "max_tokens": 50,
+        "prompt": "What is 2+2?"
+      },
+      {
+        "idx": 17,
+        "status": "ok",
+        "latency": 149.5065939426422,
+        "tokens": 72,
+        "category": "short",
+        "max_tokens": 60,
+        "prompt": "List three primary colors"
+      },
+      {
+        "idx": 13,
+        "status": "ok",
+        "latency": 149.88790011405945,
+        "tokens": 219,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "What is the theory of relativi"
+      },
+      {
+        "idx": 18,
+        "status": "ok",
+        "latency": 150.0677981376648,
+        "tokens": 94,
+        "category": "short",
+        "max_tokens": 80,
+        "prompt": "简述递归的定义"
+      },
+      {
+        "idx": 16,
+        "status": "ok",
+        "latency": 150.07331585884094,
+        "tokens": 92,
+        "category": "short",
+        "max_tokens": 80,
+        "prompt": "一句话解释什么是人工智能"
+      },
+      {
+        "idx": 11,
+        "status": "ok",
+        "latency": 155.05069065093994,
+        "tokens": 217,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "Summarize the key ideas behind"
+      },
+      {
+        "idx": 6,
+        "status": "ok",
+        "latency": 155.06244349479675,
+        "tokens": 268,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Explain how neural networks wo"
+      },
+      {
+        "idx": 8,
+        "status": "ok",
+        "latency": 155.06246185302734,
+        "tokens": 214,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "描述HTTP和HTTPS的主要区别"
+      },
+      {
+        "idx": 10,
+        "status": "ok",
+        "latency": 155.06074738502502,
+        "tokens": 216,
+        "category": "medium",
+        "max_tokens": 200,
+        "prompt": "简述机器学习和深度学习的区别"
+      },
+      {
+        "idx": 12,
+        "status": "ok",
+        "latency": 155.05673217773438,
+        "tokens": 266,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Explain the difference between"
+      },
+      {
+        "idx": 7,
+        "status": "ok",
+        "latency": 155.06697535514832,
+        "tokens": 263,
+        "category": "medium",
+        "max_tokens": 250,
+        "prompt": "Compare REST and GraphQL APIs"
+      },
+      {
+        "idx": 9,
+        "status": "ok",
+        "latency": 157.23222041130066,
+        "tokens": 318,
+        "category": "medium",
+        "max_tokens": 300,
+        "prompt": "What are the pros and cons of "
+      },
+      {
+        "idx": 5,
+        "status": "ok",
+        "latency": 166.78298664093018,
+        "tokens": 633,
+        "category": "long",
+        "max_tokens": 600,
+        "prompt": "Analyze the evolution of cloud"
+      },
+      {
+        "idx": 0,
+        "status": "ok",
+        "latency": 168.47478556632996,
+        "tokens": 830,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "Write a comprehensive essay on"
+      },
+      {
+        "idx": 4,
+        "status": "ok",
+        "latency": 173.68815064430237,
+        "tokens": 839,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "写一篇详细的论文，讨论大语言模型在自然语言处理中的最新进展，"
+      },
+      {
+        "idx": 2,
+        "status": "ok",
+        "latency": 173.6951825618744,
+        "tokens": 840,
+        "category": "long",
+        "max_tokens": 800,
+        "prompt": "Explain the complete lifecycle"
+      },
+      {
+        "idx": 3,
+        "status": "ok",
+        "latency": 175.4064381122589,
+        "tokens": 739,
+        "category": "long",
+        "max_tokens": 700,
+        "prompt": "详细解释Kubernetes的架构设计，包括Pod、Serv"
+      }
+    ]
+  }
+}
