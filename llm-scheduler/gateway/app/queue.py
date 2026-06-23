@@ -64,15 +64,39 @@ def _make_predictor() -> LengthPredictor:
     return HeuristicPredictor()
 
 
+class QueueFullError(Exception):
+    """Raised when the LTR queue is at capacity and cannot accept work.
+
+    Mapped to HTTP 503 with Retry-After by the inference router so clients
+    back off rather than storm an already-saturated system.
+    """
+
+
 class RequestQueue:
-    """In-memory priority queue with background dispatch and starvation prevention."""
+    """Priority queue that reorders requests by predicted output length (SJF).
+
+    The queue owns TWO responsibilities:
+
+    1. ORDERING — entries are dispatched lowest-predicted-length-first so
+       short requests skip past long ones (the LTR paper's HOL fix).
+    2. ADMISSION — an asyncio.Semaphore caps in-flight dispatches at
+       ``LTR_MAX_CONCURRENT``. Without this cap, SJF front-loads short
+       requests and they all hit vLLM at once, causing the 35%-vs-95%
+       availability collapse seen in benchmark_sjf_vs_fifo_results.json.
+
+    vLLM's continuous batching handles token-level scheduling *inside* a
+    node, but it cannot protect the gateway from dispatching more
+    concurrent requests than the backend can absorb.
+    """
 
     def __init__(self) -> None:
         self._entries: list[QueueEntry] = []
         self._lock = asyncio.Lock()
-        self._semaphore = asyncio.Semaphore(settings.LTR_MAX_CONCURRENT)
+        self._concurrency = asyncio.Semaphore(settings.LTR_MAX_CONCURRENT)
+        self._in_flight = 0
         self._predictor = _make_predictor()
         self._stopped = False
+        self._notify = asyncio.Event()
 
     # ── Public API ────────────────────────────────────────────────────────
 
@@ -103,12 +127,21 @@ class RequestQueue:
 
         async with self._lock:
             if len(self._entries) >= settings.LTR_MAX_QUEUE_SIZE:
+                # Reject with 503 instead of bypassing the queue. The previous
+                # _direct_dispatch fallback sidestepped the concurrency cap AND
+                # defeated SJF ordering, so it was strictly worse than rejecting.
+                from shared.metrics import LTR_QUEUE_REJECTIONS
+                LTR_QUEUE_REJECTIONS.inc()
                 log.warning(
-                    f"LTR queue full ({len(self._entries)}), "
-                    f"falling back to direct dispatch for {request_id}"
+                    f"LTR queue full ({len(self._entries)}/{settings.LTR_MAX_QUEUE_SIZE}), "
+                    f"rejecting {request_id} with 503"
                 )
-                return await self._direct_dispatch(entry)
+                raise QueueFullError(
+                    f"Queue at capacity ({len(self._entries)}/{settings.LTR_MAX_QUEUE_SIZE})"
+                )
             self._entries.append(entry)
+
+        self._notify.set()  # Wake dispatch loop immediately
 
         from shared.metrics import LTR_QUEUE_SIZE
         LTR_QUEUE_SIZE.set(len(self._entries))
@@ -116,23 +149,50 @@ class RequestQueue:
         return await entry.future
 
     async def dispatch_loop(self) -> None:
-        """Background task: continuously dispatch the highest-priority request."""
-        log.info("LTR dispatch loop started")
+        """Background task: dispatch entries in priority order with admission cap.
+
+        Acquires a concurrency slot BEFORE dispatching so the number of
+        in-flight requests never exceeds ``LTR_MAX_CONCURRENT``. Wakes on
+        the ``_notify`` event when new work arrives, avoiding polling.
+        """
+        log.info(
+            f"LTR dispatch loop started (max_concurrent={settings.LTR_MAX_CONCURRENT})"
+        )
         while not self._stopped:
             try:
-                await self._semaphore.acquire()
+                # Block until a concurrency slot is free. This is the key
+                # admission-control point: SJF picks the order, the semaphore
+                # caps the burst size sent to vLLM.
+                await self._concurrency.acquire()
+
                 entry = await self._pick_next()
                 if entry is None:
-                    self._semaphore.release()
-                    await asyncio.sleep(0.05)
+                    # No work — release the slot and wait for the next enqueue.
+                    # Order matters: wait() FIRST, then clear(). If an enqueue
+                    # calls notify.set() between _pick_next and wait, the set
+                    # is visible to wait() and we don't lose the wakeup.
+                    self._concurrency.release()
+                    await self._notify.wait()
+                    self._notify.clear()
                     continue
-                asyncio.create_task(self._dispatch_and_release(entry))
+
+                async with self._lock:
+                    self._in_flight += 1
+                from shared.metrics import LTR_ACTIVE_DISPATCHES
+                LTR_ACTIVE_DISPATCHES.set(self._in_flight)
+
+                asyncio.create_task(self._dispatch_entry(entry))
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
+                # Defensive: release the slot if we acquired it but failed
+                # before spawning the dispatch task.
+                try:
+                    self._concurrency.release()
+                except ValueError:
+                    pass
                 log.error(f"LTR dispatch loop error: {exc}")
-                self._semaphore.release()
-                await asyncio.sleep(0.1)
+                await asyncio.sleep(0.05)
 
     def stop(self) -> None:
         self._stopped = True
@@ -162,7 +222,6 @@ class RequestQueue:
         async with self._lock:
             if not self._entries:
                 return None
-            # Find the entry with the lowest priority score
             best_idx = 0
             best_score = self._compute_priority(self._entries[0])
             for i in range(1, len(self._entries)):
@@ -172,8 +231,12 @@ class RequestQueue:
                     best_idx = i
             return self._entries.pop(best_idx)
 
-    async def _dispatch_and_release(self, entry: QueueEntry) -> None:
-        """Dispatch a single request and release the semaphore when done."""
+    async def _dispatch_entry(self, entry: QueueEntry) -> None:
+        """Dispatch a single request and resolve its future.
+
+        Always releases the concurrency slot in ``finally`` so a crashed
+        dispatch cannot permanently exhaust the semaphore.
+        """
         wait_time = time.monotonic() - entry.enqueue_time
         from shared.metrics import LTR_QUEUE_WAIT_SECONDS
         LTR_QUEUE_WAIT_SECONDS.observe(wait_time)
@@ -191,26 +254,23 @@ class RequestQueue:
             if not entry.future.done():
                 entry.future.set_result(result)
 
-            # Collect training data
             self._record_training_data(entry, result)
 
         except Exception as exc:
             if not entry.future.done():
                 entry.future.set_exception(exc)
         finally:
-            self._semaphore.release()
-
-    async def _direct_dispatch(self, entry: QueueEntry) -> Any:
-        """Bypass the queue and dispatch immediately (FCFS fallback)."""
-        if entry.is_stream:
-            return await forward_with_retry_stream(entry.request_id, entry.body)
-        return await forward_with_retry(entry.request_id, entry.body)
+            # Always release the admission slot and update gauges.
+            self._concurrency.release()
+            async with self._lock:
+                self._in_flight = max(0, self._in_flight - 1)
+            from shared.metrics import LTR_ACTIVE_DISPATCHES
+            LTR_ACTIVE_DISPATCHES.set(self._in_flight)
 
     def _record_training_data(self, entry: QueueEntry, result: Any) -> None:
         """Record completed request data for future model training."""
         try:
             if entry.is_stream:
-                # Streaming responses don't have a simple result dict
                 return
             response_data, _node_id, model = result
             completion_tokens = response_data.get("usage", {}).get("completion_tokens", 0)
@@ -223,6 +283,27 @@ class RequestQueue:
             )
         except Exception as exc:
             log.error(f"Failed to record training data for {entry.request_id}: {exc}")
+
+    def set_predictor(self, predictor_type: str) -> None:
+        """Swap the predictor used for priority estimation."""
+        if predictor_type == "heuristic":
+            from .predictor import HeuristicPredictor
+            self._predictor = HeuristicPredictor()
+        elif predictor_type == "passthrough":
+            from .predictor import PassthroughPredictor
+            self._predictor = PassthroughPredictor()
+        elif predictor_type == "ml":
+            from .predictor_ml import LTRPredictor
+            from .config import settings
+            model_path = settings.LTR_ML_MODEL_PATH
+            if not model_path:
+                log.warning("LTR_ML_MODEL_PATH not set, falling back to heuristic")
+                from .predictor import HeuristicPredictor
+                self._predictor = HeuristicPredictor()
+            else:
+                self._predictor = LTRPredictor(model_path)
+        else:
+            log.warning(f"Unknown predictor_type '{predictor_type}', keeping current predictor")
 
     @property
     def size(self) -> int:

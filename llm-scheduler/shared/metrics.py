@@ -74,6 +74,16 @@ LTR_STARVATION_BOOSTS = Counter(
     "Number of times starvation prevention boosted a request's priority",
 )
 
+LTR_ACTIVE_DISPATCHES = Gauge(
+    "llm_ltr_active_dispatches",
+    "In-flight dispatches from the LTR queue (capped by LTR_MAX_CONCURRENT)",
+)
+
+LTR_QUEUE_REJECTIONS = Counter(
+    "llm_ltr_queue_rejections_total",
+    "Requests rejected with HTTP 503 because the LTR queue was at capacity",
+)
+
 
 def metrics_response() -> Response:
     """Generate a Starlette Response with Prometheus exposition text."""

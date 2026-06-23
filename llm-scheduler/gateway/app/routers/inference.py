@@ -62,8 +62,17 @@ async def _handle_non_stream(request: Request, body: dict, user: dict) -> JSONRe
         from shared.utils import timer
         with timer() as t:
             if settings.USE_LTR_QUEUE:
-                from ..queue import request_queue
-                response_data, node_id, actual_model = await request_queue.enqueue(request_id, body, user)
+                from ..queue import request_queue, QueueFullError
+                try:
+                    response_data, node_id, actual_model = await request_queue.enqueue(request_id, body, user)
+                except QueueFullError as qf:
+                    # Queue at capacity — tell the client to back off. This is
+                    # NOT an upstream failure, so 503 (not 502) with Retry-After.
+                    raise HTTPException(
+                        status_code=503,
+                        detail=f"Service saturated: {qf}",
+                        headers={"Retry-After": "5"},
+                    )
             else:
                 response_data, node_id, actual_model = await forward_with_retry(request_id, body)
         latency_ms = t["ms"]
@@ -80,6 +89,12 @@ async def _handle_non_stream(request: Request, body: dict, user: dict) -> JSONRe
             INFERENCE_TOKENS.labels(service="gateway", type="total").inc(total_tokens)
 
         return JSONResponse(content={**response_data, "_node_id": node_id})
+
+    except HTTPException:
+        # Re-raise FastAPI HTTPExceptions (e.g. our 503 above) without
+        # rewrapping them as 502.
+        status = "error"
+        raise
 
     except Exception as exc:
         error_msg = str(exc)
