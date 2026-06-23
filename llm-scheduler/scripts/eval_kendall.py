@@ -51,7 +51,14 @@ def ndcg_at_k(predicted_scores: list[float], targets: list[float], k: int = 5) -
     return dcg / idcg if idcg > 0 else 0.0
 
 
-def evaluate(model_path: str, data_path: str, split: float, seed: int) -> None:
+def evaluate(model_path: str, data_path: str, split: float, seed: int) -> dict:
+    """Evaluate a trained model on the held-out validation set.
+
+    Pollution-safe: if the checkpoint stores ``val_idx`` (written by
+    train_ltr_model.py since Phase 3), we use that exact index list so the
+    eval set is guaranteed disjoint from the train set. Otherwise we fall
+    back to a seeded reshuffle and warn loudly.
+    """
     print(f"Loading model: {model_path}")
     predictor = LTRPredictor(model_path)
 
@@ -60,13 +67,21 @@ def evaluate(model_path: str, data_path: str, split: float, seed: int) -> None:
     n = len(texts)
     print(f"  {n} samples loaded")
 
-    # Reproducible held-out split: take the LAST fraction after shuffling.
-    rng = random.Random(seed)
-    indices = list(range(n))
-    rng.shuffle(indices)
-    held_out_start = int(n * (1.0 - split))
-    held_out_idx = indices[held_out_start:]
-    print(f"  Evaluating on {len(held_out_idx)} held-out samples ({split*100:.0f}%)")
+    # Prefer the checkpoint's own val_idx — guarantees zero train overlap.
+    import torch
+    ckpt = torch.load(model_path, map_location="cpu", weights_only=False)
+    if "val_idx" in ckpt:
+        held_out_idx = ckpt["val_idx"]
+        print(f"  Using checkpoint val_idx ({len(held_out_idx)} samples) — train/eval disjoint")
+    else:
+        print(f"  [!] WARNING: checkpoint has no val_idx; falling back to seeded reshuffle.")
+        print(f"      This may overlap with training data. Re-train to fix.")
+        rng = random.Random(seed)
+        indices = list(range(n))
+        rng.shuffle(indices)
+        held_out_start = int(n * (1.0 - split))
+        held_out_idx = indices[held_out_start:]
+    print(f"  Evaluating on {len(held_out_idx)} held-out samples")
 
     # Run inference.
     predicted_scores: list[float] = []
@@ -80,8 +95,6 @@ def evaluate(model_path: str, data_path: str, split: float, seed: int) -> None:
     tau = kendall_tau(predicted_scores, actual_targets)
     ndcg5 = ndcg_at_k(predicted_scores, actual_targets, k=5)
 
-    # Read training metadata from checkpoint.
-    ckpt = torch.load(model_path, map_location="cpu", weights_only=False)
     loss_name = ckpt.get("loss", "unknown")
     train_tau = ckpt.get("val_kendall_tau", None)
 
@@ -93,14 +106,16 @@ def evaluate(model_path: str, data_path: str, split: float, seed: int) -> None:
     print(f"  NDCG@5:   {ndcg5:.4f}")
     print(f"{'='*50}")
 
-    # JSON line for scripted aggregation.
-    print(json.dumps({
+    result = {
         "model": model_path,
         "loss": loss_name,
+        "train_kendall_tau": round(train_tau, 4) if train_tau is not None else None,
         "eval_kendall_tau": round(tau, 4),
         "eval_ndcg_at_5": round(ndcg5, 4),
         "n_samples": len(held_out_idx),
-    }))
+    }
+    print(json.dumps(result))
+    return result
 
 
 def main() -> None:
@@ -109,7 +124,7 @@ def main() -> None:
     parser.add_argument("--data", default="sharegpt_train.jsonl", help="JSONL dataset")
     parser.add_argument("--split", type=float, default=0.1,
                         help="Fraction of data to use as held-out (default: 0.1)")
-    parser.add_argument("--seed", type=int, default=42, help="Random seed for split")
+    parser.add_argument("--seed", type=int, default=42, help="Random seed for fallback split")
     args = parser.parse_args()
     evaluate(args.model, args.data, args.split, args.seed)
 

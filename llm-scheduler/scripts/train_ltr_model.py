@@ -308,16 +308,23 @@ def train(
 
     all_targets = torch.tensor(targets, dtype=torch.float32)
 
-    # Split 90/10
-    split = int(n * 0.9)
+    # Split 90/10 — SEEDED split so eval_kendall.py can reproduce the exact
+    # same val_idx and guarantee zero overlap with the train set.
+    # Without a fixed seed, eval_kendall.py's independent shuffle would sample
+    # a different 10% that leaks training samples into the eval set.
+    split_seed = 42
+    rng = random.Random(split_seed)
     indices = list(range(n))
-    random.shuffle(indices)
+    rng.shuffle(indices)
+    split = int(n * 0.9)
     train_idx = indices[:split]
     val_idx = indices[split:]
 
-    train_embs = all_embeddings[train_idx]
-    train_targets = all_targets[train_idx]
-    val_embs = all_embeddings[val_idx]
+    train_idx_t = torch.tensor(train_idx, dtype=torch.long)
+    val_idx_t = torch.tensor(val_idx, dtype=torch.long)
+    train_embs = all_embeddings[train_idx_t]
+    train_targets = all_targets[train_idx_t]
+    val_embs = all_embeddings[val_idx_t]
     val_targets_list = [targets[i] for i in val_idx]
 
     loss_fn = list_mle_loss if loss_name == "listMLE" else approx_ndcg_loss
@@ -330,6 +337,8 @@ def train(
     best_tau = -2.0
     best_state = None
     epochs_without_improvement = 0
+    tau_history: list[float] = []      # per-epoch val tau (for plotting)
+    loss_history: list[float] = []     # per-epoch avg train loss (for plotting)
 
     for epoch in range(1, epochs + 1):
         model.mlp.train()
@@ -359,6 +368,8 @@ def train(
         with torch.no_grad():
             val_scores = model.mlp(val_embs).squeeze(-1).tolist()
         tau = kendall_tau(val_scores, val_targets_list)
+        tau_history.append(tau)
+        loss_history.append(avg_loss)
 
         improved = tau > best_tau
         if improved:
@@ -385,13 +396,22 @@ def train(
     print(f"\nBest validation Kendall's tau: {best_tau:.4f}")
 
     # Save (only MLP weights — encoder is re-loaded from HF at inference time).
-    # The loss name is stored so the predictor/training script can report it.
+    # val_idx is persisted so eval_kendall.py can reproduce the exact same
+    # held-out set and guarantee zero train/eval overlap.
     torch.save({
         "architecture": "semantic",
         "encoder_name": _ENCODER_NAME,
         "mlp_state": model.mlp.state_dict(),
         "loss": loss_name,
         "val_kendall_tau": best_tau,
+        "val_idx": val_idx,
+        "train_idx": train_idx,
+        "split_seed": split_seed,
+        "tau_history": tau_history,
+        "loss_history": loss_history,
+        "epochs_run": len(tau_history),
+        "dropout": dropout,
+        "lr": lr,
     }, output_path)
     print(f"Model saved to {output_path}")
 
