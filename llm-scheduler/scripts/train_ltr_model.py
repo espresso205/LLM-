@@ -1,24 +1,35 @@
-"""Train a Semantic Ranking model using ListMLE loss.
+"""Train a Semantic Ranking model using ListMLE or ApproxNDCG loss.
 
 Aligns with "Efficient LLM Scheduling by Learning to Rank" (NeurIPS 2024):
 - Sentence-Transformer encodes prompt semantics → 384-dim embedding
 - MLP head maps embeddings to ranking scores
-- ListMLE loss (vectorized, matching paper) trains the ranking
+- ListMLE loss (vectorized, matching paper) OR ApproxNDCG loss trains the ranking
+
+Phase 3 enhancements over the baseline training script:
+- Dropout (functional, applied between MLP layers during training only)
+- Cosine LR schedule
+- Weight decay
+- Early stopping on validation Kendall's Tau (patience-based)
+- ApproxNDCG loss as an alternative (directly optimizes the ranking metric)
+- Best-checkpoint saving
 
 Usage:
   python scripts/train_ltr_model.py --download-sharegpt       # download real data
   python scripts/train_ltr_model.py                            # train on ShareGPT
   python scripts/train_ltr_model.py --generate-synthetic       # synthetic test data
-  python scripts/train_ltr_model.py --epochs 20 -n 32         # custom params
+  python scripts/train_ltr_model.py --epochs 50 -n 32         # custom params
+  python scripts/train_ltr_model.py --loss approxNDCG         # use ApproxNDCG loss
 """
 import argparse
 import json
+import math
 import random
 import sys
 from pathlib import Path
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -61,6 +72,47 @@ def list_mle_loss(scores: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
     # ListMLE: -sum(log(cumsum + eps) - stabilized)
     loss = (torch.log(cumsum + 1e-10) - stabilized).sum()
     return loss
+
+
+def approx_ndcg_loss(scores: torch.Tensor, targets: torch.Tensor, tau: float = 1.0) -> torch.Tensor:
+    """Differentiable ApproxNDCG loss (Qin et al., JMLR 2010).
+
+    Directly optimizes NDCG by replacing the non-differentiable rank function
+    with a softmax-based soft rank. Unlike ListMLE (a likelihood surrogate),
+    this aligns the training objective with the ranking quality metric itself.
+
+    NDCG = DCG / IDCG, where DCG = sum(target_i / log2(rank_i + 1)).
+    We minimize -NDCG.
+    """
+    n = scores.shape[0]
+    if n < 2:
+        return torch.tensor(0.0, requires_grad=True)
+
+    # Pairwise difference matrix → soft rank via sigmoid sum.
+    # soft_rank_i = 1 + sum_{j != i} sigmoid((s_j - s_i) / tau)
+    diff = scores.unsqueeze(1) - scores.unsqueeze(0)  # (n, n): s_i - s_j
+    # Mask out the diagonal (j == i) without an in-place op so autograd is happy.
+    mask = 1.0 - torch.eye(n, device=scores.device, dtype=scores.dtype)
+    soft_pairs = torch.sigmoid(-diff / tau) * mask
+    soft_ranks = 1.0 + soft_pairs.sum(dim=1)  # (n,)
+
+    # DCG weights: 1 / log2(rank + 1)
+    discounts = 1.0 / torch.log2(soft_ranks + 1.0)
+
+    # Gains from ground-truth targets (use 2^rel - 1 or just rel;
+    # for token-count targets, linear gain is more appropriate).
+    gains = targets.clamp(min=0.0)
+
+    dcg = (gains * discounts).sum()
+
+    # Ideal DCG: sort targets descending, compute with true ranks 1..n
+    sorted_targets, _ = torch.sort(targets, descending=True)
+    ideal_ranks = torch.arange(1, n + 1, dtype=torch.float32, device=scores.device)
+    ideal_discounts = 1.0 / torch.log2(ideal_ranks + 1.0)
+    idcg = (sorted_targets * ideal_discounts).sum()
+
+    ndcg = dcg / (idcg + 1e-10)
+    return -ndcg
 
 
 # ── Data loading ────────────────────────────────────────────────────────────
@@ -205,15 +257,37 @@ def kendall_tau(predicted: list[float], actual: list[float]) -> float:
 # ── Training ────────────────────────────────────────────────────────────────
 
 
+def _mlp_forward_with_dropout(mlp: nn.Sequential, embs: torch.Tensor, dropout_p: float) -> torch.Tensor:
+    """Apply the MLP with functional dropout between layers.
+
+    We use functional dropout instead of ``nn.Dropout`` modules so the
+    ``Sequential`` state_dict keys stay identical to the dropout-free model.
+    This keeps old checkpoints loadable without migration.
+    """
+    x = F.relu(mlp[0](embs))
+    if dropout_p > 0:
+        x = F.dropout(x, p=dropout_p, training=True)
+    x = F.relu(mlp[2](x))
+    if dropout_p > 0:
+        x = F.dropout(x, p=dropout_p, training=True)
+    return mlp[4](x).squeeze(-1)
+
+
 def train(
     data_path: str,
     output_path: str,
     epochs: int,
     batch_size: int,
+    loss_name: str = "listMLE",
+    dropout: float = 0.1,
+    lr: float = 5e-4,
+    weight_decay: float = 1e-4,
+    patience: int = 10,
 ) -> None:
     texts, targets = load_data(data_path)
     n = len(texts)
     print(f"Loaded {n} samples from {data_path}")
+    print(f"Loss: {loss_name}  dropout: {dropout}  lr: {lr}  wd: {weight_decay}")
 
     if n < batch_size:
         batch_size = n
@@ -246,7 +320,16 @@ def train(
     val_embs = all_embeddings[val_idx]
     val_targets_list = [targets[i] for i in val_idx]
 
-    optimizer = torch.optim.Adam(model.mlp.parameters(), lr=1e-3)
+    loss_fn = list_mle_loss if loss_name == "listMLE" else approx_ndcg_loss
+
+    optimizer = torch.optim.Adam(
+        model.mlp.parameters(), lr=lr, weight_decay=weight_decay
+    )
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+
+    best_tau = -2.0
+    best_state = None
+    epochs_without_improvement = 0
 
     for epoch in range(1, epochs + 1):
         model.mlp.train()
@@ -259,8 +342,8 @@ def train(
             embs = train_embs[batch_perm]
             tgt = train_targets[batch_perm]
 
-            scores = model.mlp(embs)
-            loss = list_mle_loss(scores, tgt)
+            scores = _mlp_forward_with_dropout(model.mlp, embs, dropout)
+            loss = loss_fn(scores, tgt)
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
@@ -268,22 +351,47 @@ def train(
             epoch_loss += loss.item()
             n_batches += 1
 
+        scheduler.step()
         avg_loss = epoch_loss / max(n_batches, 1)
-        if epoch % 5 == 0 or epoch == 1:
-            print(f"Epoch {epoch:3d}/{epochs}  loss={avg_loss:.4f}")
 
-    # Validate
-    model.mlp.eval()
-    with torch.no_grad():
-        val_scores = model.mlp(val_embs).tolist()
-    tau = kendall_tau(val_scores, val_targets_list)
-    print(f"\nValidation Kendall's tau: {tau:.4f}")
+        # Validate every epoch (cheap — embeddings are precomputed).
+        model.mlp.eval()
+        with torch.no_grad():
+            val_scores = model.mlp(val_embs).squeeze(-1).tolist()
+        tau = kendall_tau(val_scores, val_targets_list)
 
-    # Save (only MLP weights — encoder is re-loaded from HF at inference time)
+        improved = tau > best_tau
+        if improved:
+            best_tau = tau
+            best_state = {k: v.clone() for k, v in model.mlp.state_dict().items()}
+            epochs_without_improvement = 0
+        else:
+            epochs_without_improvement += 1
+
+        if epoch % 5 == 0 or epoch == 1 or improved:
+            print(
+                f"Epoch {epoch:3d}/{epochs}  loss={avg_loss:.4f}  "
+                f"val_tau={tau:.4f}  best={best_tau:.4f}  "
+                f"lr={scheduler.get_last_lr()[0]:.6f}"
+            )
+
+        if epochs_without_improvement >= patience:
+            print(f"Early stopping at epoch {epoch} (patience={patience})")
+            break
+
+    # Restore best checkpoint.
+    if best_state is not None:
+        model.mlp.load_state_dict(best_state)
+    print(f"\nBest validation Kendall's tau: {best_tau:.4f}")
+
+    # Save (only MLP weights — encoder is re-loaded from HF at inference time).
+    # The loss name is stored so the predictor/training script can report it.
     torch.save({
         "architecture": "semantic",
         "encoder_name": _ENCODER_NAME,
         "mlp_state": model.mlp.state_dict(),
+        "loss": loss_name,
+        "val_kendall_tau": best_tau,
     }, output_path)
     print(f"Model saved to {output_path}")
 
@@ -295,13 +403,23 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Train Semantic LTR Model")
     parser.add_argument("--data", default="sharegpt_train.jsonl", help="JSONL training data")
     parser.add_argument("--output", default="ltr_model.pt", help="Output model path")
-    parser.add_argument("--epochs", type=int, default=20)
+    parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("-n", "--batch-size", type=int, default=32)
+    parser.add_argument("--loss", choices=["listMLE", "approxNDCG"], default="listMLE",
+                        help="Loss function (default: listMLE)")
+    parser.add_argument("--dropout", type=float, default=0.1,
+                        help="Functional dropout between MLP layers (default: 0.1)")
+    parser.add_argument("--lr", type=float, default=5e-4,
+                        help="Adam learning rate (default: 5e-4)")
+    parser.add_argument("--weight-decay", type=float, default=1e-4,
+                        help="Adam weight decay (default: 1e-4)")
+    parser.add_argument("--patience", type=int, default=10,
+                        help="Early-stopping patience on val Kendall's Tau (default: 10)")
     parser.add_argument("--download-sharegpt", action="store_true",
                         help="Download ShareGPT dataset")
     parser.add_argument("--generate-synthetic", action="store_true",
                         help="Generate synthetic data for testing")
-    parser.add_argument("--max-samples", type=int, default=20000,
+    parser.add_argument("--max-samples", type=int, default=50000,
                         help="Max samples to download from ShareGPT")
     args = parser.parse_args()
 
@@ -313,7 +431,17 @@ def main() -> None:
         generate_synthetic(args.data)
         return
 
-    train(args.data, args.output, args.epochs, args.batch_size)
+    train(
+        args.data,
+        args.output,
+        args.epochs,
+        args.batch_size,
+        loss_name=args.loss,
+        dropout=args.dropout,
+        lr=args.lr,
+        weight_decay=args.weight_decay,
+        patience=args.patience,
+    )
 
 
 if __name__ == "__main__":

@@ -293,8 +293,7 @@ async function sendStream(chatMessages) {
   const start = Date.now()
 
   try {
-    const auth = JSON.parse(localStorage.getItem('auth') || '{}')
-    const token = auth.token || ''
+    const token = localStorage.getItem('llm_token') || ''
 
     // Check token expiration before sending request
     if (!token) {

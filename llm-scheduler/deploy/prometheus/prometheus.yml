@@ -5,38 +5,38 @@ global:
 scrape_configs:
   - job_name: 'gateway'
     static_configs:
-      - targets: ['172.17.64.1:8080']
+      - targets: ['localhost:8080']
         labels:
           service: 'gateway'
 
   - job_name: 'scheduler'
     static_configs:
-      - targets: ['172.17.64.1:8001']
+      - targets: ['localhost:8001']
         labels:
           service: 'scheduler'
 
   - job_name: 'monitoring'
     static_configs:
-      - targets: ['172.17.64.1:8002']
+      - targets: ['localhost:8002']
         labels:
           service: 'monitoring'
 
   - job_name: 'inference-node-1'
     static_configs:
-      - targets: ['172.17.64.1:8003']
+      - targets: ['localhost:8003']
         labels:
           service: 'inference-node'
           node_id: 'node-1'
 
   - job_name: 'inference-node-2'
     static_configs:
-      - targets: ['172.17.64.1:8004']
+      - targets: ['localhost:8004']
         labels:
           service: 'inference-node'
           node_id: 'node-2'
 
   - job_name: 'vllm'
     static_configs:
-      - targets: ['172.17.77.32:8000']
+      - targets: ['localhost:8000']
         labels:
           service: 'vllm'

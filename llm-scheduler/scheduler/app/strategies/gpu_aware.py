@@ -47,9 +47,13 @@ class GPUAwareStrategy(SchedulingStrategy):
             # All nodes failed hard thresholds — fallback: pick least connections
             return min(nodes, key=lambda n: n.active_connections)
 
-        # Sort descending by score, tie-break by least connections
+        # Sort descending by score, tie-break by least connections then round-robin
         scored.sort(key=lambda x: (-x[1], x[0].active_connections))
-        return scored[0][0]
+        # When multiple nodes tie on score and connections, pick randomly to spread load
+        best_score = scored[0][1]
+        tied = [(n, s) for n, s in scored if s == best_score]
+        import random
+        return random.choice(tied)[0]
 
     def _score(self, node: NodeInfo) -> float | None:
         """Return health score [0, 1] or None if node fails hard threshold."""

@@ -9,6 +9,8 @@ Architecture:
 
 Lower score = shorter predicted output = higher scheduling priority.
 """
+import hashlib
+from collections import OrderedDict
 from pathlib import Path
 
 import torch
@@ -21,6 +23,7 @@ log = get_logger(__name__)
 
 _ENCODER_NAME = "all-MiniLM-L6-v2"
 _EMBED_DIM = 384
+_EMBED_CACHE_SIZE = 512
 
 
 class RankingMLP(nn.Module):
@@ -73,7 +76,13 @@ def _extract_prompt_text(body: dict) -> str:
 
 
 class LTRPredictor:
-    """ML-based predictor — auto-detects legacy or semantic model format."""
+    """ML-based predictor — auto-detects legacy or semantic model format.
+
+    The semantic path caches prompt embeddings in a small LRU (default 512
+    entries) keyed by the MD5 of the prompt text. On a cache hit, the
+    Sentence-Transformer encode step (~10-50ms) is skipped entirely and
+    only the cheap MLP forward pass runs (<1ms).
+    """
 
     def __init__(self, model_path: str) -> None:
         path = Path(model_path)
@@ -81,6 +90,10 @@ class LTRPredictor:
             raise FileNotFoundError(f"LTR model not found: {path}")
 
         data = torch.load(path, map_location="cpu", weights_only=False)
+
+        # Embedding cache (semantic path only). OrderedDict gives us O(1)
+        # LRU via move_to_end / popitem(last=False).
+        self._embed_cache: OrderedDict[str, torch.Tensor] = OrderedDict()
 
         if data.get("architecture") == "semantic":
             self._semantic = True
@@ -97,11 +110,26 @@ class LTRPredictor:
             self._model.eval()
             log.info(f"LTRPredictor (legacy feature-based) loaded from {path}")
 
+    def _embed_cached(self, text: str) -> torch.Tensor:
+        """Return the (1, 384) embedding for ``text``, using the LRU cache."""
+        key = hashlib.md5(text.encode("utf-8")).hexdigest()
+        cached = self._embed_cache.get(key)
+        if cached is not None:
+            # LRU bump.
+            self._embed_cache.move_to_end(key)
+            return cached
+
+        emb = self._model.encode([text])
+        self._embed_cache[key] = emb
+        while len(self._embed_cache) > _EMBED_CACHE_SIZE:
+            self._embed_cache.popitem(last=False)
+        return emb
+
     def predict(self, body: dict) -> float:
         """Return predicted output-length score (lower = shorter)."""
         if self._semantic:
             text = _extract_prompt_text(body)
-            emb = self._model.encode([text])
+            emb = self._embed_cached(text)
             with torch.no_grad():
                 score = self._model.mlp(emb)
             return float(score.item())

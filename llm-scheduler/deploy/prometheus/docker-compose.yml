@@ -4,10 +4,7 @@ services:
   prometheus:
     image: prom/prometheus:latest
     container_name: llm-prometheus
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    ports:
-      - "9090:9090"
+    network_mode: host
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus-data:/prometheus
@@ -16,10 +13,9 @@ services:
   grafana:
     image: grafana/grafana:latest
     container_name: llm-grafana
+    network_mode: host
     depends_on:
       - prometheus
-    ports:
-      - "3000:3000"
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
       GF_AUTH_ANONYMOUS_ENABLED: "false"
